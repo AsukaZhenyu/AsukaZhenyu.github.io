@@ -82,9 +82,9 @@
 <p>在MLSys&lsquo;25的NEO中，它关注的是在显存受限GPU下低延迟的在线推理。它是将一部分请求的Decode Attention卸载到CPU上进行计算。它注意到只有decode attention的计算需要KV Cache，而且decode attention是低ARI的，把decode attention和KV Cache放到CPU上正好，免去了大量KV Cache换进换出的开销。NEO的offload策略是在层内的，它注意到投影、FFN都是计算密集的，适合放在GPU上进行，decode attention是低ARI且访存密集的，所以放到CPU上做。</p>
 <h2 id="_1">注意力计算方法</h2>
 <h3 id="_2">单层、单头注意力计算</h3>
-<p><strong>单层单头自注意力计算流程：</strong><br />
-((把flashattention的图放到这里来))<br />
-先说明基本的QKV矩阵的Attention计算</p>
+<p><strong>单层单头自注意力计算流程：</strong></p>
+<p>先说明基本的QKV矩阵的Attention计算</p>
+<p><img alt="" src="https://cdn.jsdelivr.net/gh/AsukaZhenyu/blog-img-store@main/img/202609281851617.png" /></p>
 <p>需要说明的是KV矩阵的形状必须相同（必须是同一参考上下文对应的键和值），Q的形状则没有要求（可以和KV矩阵一样，也可以是某个token来做询问）</p>
 <p><strong>自回归decode attention的计算流程：</strong></p>
 <p>假设之前已经生成（包括prompt）t个tokens了，上一轮的输出是$x_t$，我们需要将上一轮的输出作为这一轮的输入，作为询问向量，查询所有历史信息的键值对缓存来生成下一步输出。</p>
@@ -178,6 +178,7 @@ $$</p>
 <p>那就是上一轮自回归的输出$x_t \in R^{\ 1\ *\ d\_model}$，K、V矩阵复用之前的计算结果，q_len为1，k_len和v_len为历史生成文本。参考上面的单头注意力部分的描述吧。</p>
 <h3 id="sparse-attention">Sparse Attention</h3>
 <p>优化注意力计算的一个方向是稀疏注意力，例如：GQA、MQA</p>
+<p>（暂略）</p>
 <p><a href="https://zhuanlan.zhihu.com/p/1891136980370302219">https://zhuanlan.zhihu.com/p/1891136980370302219</a> 知乎博客介绍各种Attention</p>
 <p><a href="https://zhuanlan.zhihu.com/p/1962162900111172920">https://zhuanlan.zhihu.com/p/1962162900111172920</a> DSA(DeepSeek Sparse Attention)</p>
 <p><a href="https://zhuanlan.zhihu.com/p/1964613996830266218">https://zhuanlan.zhihu.com/p/1964613996830266218</a> HamiltonAttention 似乎和分布式计算相关</p>
@@ -204,14 +205,13 @@ $$</p>
 <ol>
 <li>一个 Query 对应一个 Output，一块 $Q_i$ 对应一块 $O_i$，各块 $Q_i$ 的计算是互不干扰的。<br />
    各行 (row) $O_i$ 也是互不干扰的<br />
-   各行$O_i$ 本质上是根据相关性，对 $V_i$ 的加权和</li>
+   各行$O_i$ 本质上是根据相关度A，对 $V_i$ 的加权和</li>
 <li>对于各块 $O_i$ 的计算，需要对 $N$ 个 $V_i \in R^d$ 计算相关值，softmax 后计算加权和<br />
    FA 将$N$个 $V_i$分组，每个小组大小为 $B_c$，<br />
    每个小组内计算加权和，然后依次合并<br />
    $O \leftarrow$ 小组1、小组2、…小组$T_c$</li>
 </ol>
-<p><img alt="" src="https://cdn.jsdelivr.net/gh/AsukaZhenyu/blog-img-store@main/img/202510281825614.jpg" /></p>
-<p><img alt="" src="https://cdn.jsdelivr.net/gh/AsukaZhenyu/blog-img-store@main/img/202510281826197.jpg" /></p>
+<p><img alt="" src="https://cdn.jsdelivr.net/gh/AsukaZhenyu/blog-img-store@main/img/202609281853545.png" /></p>
 <p>总结：核心思想是分块计算，减少HBM访存次数。</p>
 <p>关于“重复计算”的部分，可以这样理解：<br />
 对于一个DNN，在反向传播时，计算梯度要用到中间隐藏层的中间结果，如果全部保存，HBM占用太高了，可以选择几层保存起来。在反向传播时，找到前面最近的保存点，重新前向计算一次，再计算梯度。</p>
@@ -219,6 +219,7 @@ $$</p>
 <p><a href="https://modal.com/blog/reverse-engineer-flash-attention-4">https://modal.com/blog/reverse-engineer-flash-attention-4</a> Flash Attention v4的博客</p>
 <p><a href="https://zhuanlan.zhihu.com/p/11273327848">https://zhuanlan.zhihu.com/p/11273327848</a> Flash Attention 知乎面经</p>
 <h3 id="paged-attention">Paged Attention</h3>
+<p>（暂略）</p>
 <h3 id="flashinfer">FlashInfer</h3>
 <p>FlashInfer是MLSys&lsquo;25的工作，它是一个面向LLM推理的Attention计算引擎。它是一个基于代码生成的Attention计算引擎。</p>
 <p>为什么需要这么一个Attention计算引擎呢？</p>
@@ -253,7 +254,9 @@ $$</p>
 </li>
 </ul>
 <h3 id="swasliding-window-attention">SWA（sliding window attention滑动窗口注意力）</h3>
-<p>在llama.cpp里针对部分模型实现了iswa</p>
+<p>（暂略）<br />
+在llama.cpp里针对部分模型实现了iswa<br />
+Mimo-V2.6似乎用的是SWA和线性注意力的混合注意力架构</p>
 <h2 id="kv-cache">KV Cache优化</h2>
 <p>虽然mamba、RWKV系列不需要KV Cache,但是类RNN模型本身的串行计算效率、遗忘、梯度等问题仍然是限制其发展的缺陷。类RNN模型我觉得在其他领域，例如：控制、科学计算、预测可能会更合适一些，对于语言模型和长上下文推理则不合适。</p>
 <p>虽然linear attention只需要存储固定大小的隐状态矩阵，也不需要存储KV Cache，但是它的表达能力弱，而且将所有历史信息融合，也缺乏动态调整的灵活性。</p>
